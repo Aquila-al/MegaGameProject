@@ -4,20 +4,20 @@ using Biobreach.Weapons;
 
 namespace Biobreach.UI
 {
-    // Отображает только состояние боезапаса.
+    // Отображает текущее количество патронов.
+    // Состояние читается напрямую, поэтому HUD не зависит от порядка подписки на событие.
     [RequireComponent(typeof(Text))]
     public sealed class AmmoHUD : MonoBehaviour
     {
         [SerializeField] private WeaponController weapon;
 
         private Text label;
-        private bool subscribed;
+        private string previousText;
 
         public void Configure(WeaponController weaponController)
         {
-            Unsubscribe();
             weapon = weaponController;
-            Subscribe();
+            Refresh();
         }
 
         private void Awake()
@@ -25,48 +25,33 @@ namespace Biobreach.UI
             label = GetComponent<Text>();
         }
 
-        private void OnEnable()
-        {
-            Subscribe();
-        }
-
         private void Start()
         {
-            if (weapon != null)
-                Refresh(weapon.CurrentAmmo, weapon.MagazineSize, weapon.IsReloading);
+            Refresh();
         }
 
-        private void OnDisable()
+        private void Update()
         {
-            Unsubscribe();
+            Refresh();
         }
 
-        private void Subscribe()
+        private void Refresh()
         {
-            if (!isActiveAndEnabled || weapon == null || subscribed)
+            if (label == null || weapon == null)
                 return;
 
-            weapon.AmmoChanged += Refresh;
-            subscribed = true;
-        }
-
-        private void Unsubscribe()
-        {
-            if (weapon == null || !subscribed)
-                return;
-
-            weapon.AmmoChanged -= Refresh;
-            subscribed = false;
-        }
-
-        private void Refresh(int current, int maximum, bool reloading)
-        {
-            if (label == null)
-                return;
-
-            label.text = reloading
+            string newText = weapon.IsReloading
                 ? "RELOADING..."
-                : string.Format("AMMO  {0:00} / {1:00}", current, maximum);
+                : string.Format(
+                    "AMMO  {0:00} / {1:00}",
+                    weapon.CurrentAmmo,
+                    weapon.MagazineSize);
+
+            if (newText == previousText)
+                return;
+
+            label.text = newText;
+            previousText = newText;
         }
     }
 }
