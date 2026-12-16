@@ -7,6 +7,7 @@ namespace Biobreach.LV1
     public sealed class LevelHud : MonoBehaviour
     {
         [Inject] Mission mission;
+        [Inject] CalistoAudio mix;
         [Inject] Augments aug;
         [Inject] Biobreach.Player.PlayerMovement movement;
         readonly Color coral=new Color(1,.34f,.45f);
@@ -124,7 +125,7 @@ namespace Biobreach.LV1
         }
         void Status(float x,float h)
         {
-            var d=aug.Dash?"SHIFT    РЫВОК   "+movement.DashCharges:"РЫВОК    —";
+            var d=aug.Dash?"РЫВОК   "+movement.DashCharges:"РЫВОК    —";
             var jump=aug.Jump?"ПРЫЖОК   "+movement.ExtraJumps:"ПРЫЖОК    —";
             Panel(x-170,h-70,164,42,aug.Dash?ice:muted);
             Panel(x+6,h-70,164,42,aug.Jump?ice:muted);
@@ -143,7 +144,7 @@ namespace Biobreach.LV1
                 Panel(x-195,y+85,390,100,tint);
                 Mid(x,y+89,370,first?"01    /    РЫВОК":"02    /    ДВОЙНОЙ ПРЫЖОК",18,Color.white);
                 Mid(x,y+119,370,done?"МОДУЛЬ УСТАНОВЛЕН":first?"БЕСПЛАТНО":"СТОИМОСТЬ    6   /   В НАЛИЧИИ    "+aug.Organs,14,muted);
-                Mid(x,y+149,370,done?(first?"SHIFT":"ПРОБЕЛ В ВОЗДУХЕ"):can?"[ E ]    УСТАНОВИТЬ":"НУЖНО ЕЩЁ   "+(6-aug.Organs),16,tint);
+                Mid(x,y+149,370,done?(first?"АКТИВНО":"ПРОБЕЛ В ВОЗДУХЕ"):can?"[ E ]    УСТАНОВИТЬ":"НУЖНО ЕЩЁ   "+(6-aug.Organs),16,tint);
             }
             else if(mission.Stage==Mission.Phase.Passage && !aug.Dash)Beacon(aug.Station(0),"РЫВОК",ice,x*2,y*2);
             else if(mission.Stage==Mission.Phase.Armoury && !bag.Slots[1].Owned)Beacon(new Vector3(0,1.9f,98),"ИОН",amber,2*x,2*y);
@@ -160,38 +161,82 @@ namespace Biobreach.LV1
             }
             RectFill(x-1,y-1,2,2,c);
             if(Time.time<beams.CriticalUntil)Mid(x,y-58,240,"В ГОЛОВУ   ×2",15,coral);
+            var state=beams.PullStateNow;
             bool loading=bag.Remaining>0;
-            if(loading || beams.Pulling || bag.Current.Loaded==0)
+            if(state!=PullState.Idle)
             {
-                var msg=loading?"ПЕРЕЗАРЯДКА":bag.Current.Reserve==0?"СМЕНИТЕ ОРУЖИЕ":
-                    bag.Current.Loaded==bag.Current.Size?"МАГАЗИН ПОЛОН":"ПКМ  +  МЫШЬ ВНИЗ";
-                Mid(x,y+30,340,msg,14,amber);
-                float progress=loading?1-bag.Remaining/bag.Current.ReloadTime:beams.Pull;
-                RectFill(x-70,y+62,140,3,dark);RectFill(x-70,y+62,140*progress,3,amber);
+                bool bad=state==PullState.Failed, ok=state==PullState.Success;
+                Color shade=bad?new Color(1,.12f,.18f):ok?new Color(.23f,1,.36f):amber;
+                float px=x+65,top=y-86;
+                float u=ok?1:beams.Pull;
+                Panel(px-16,top-12,32,196,shade);
+                RectFill(px-4,top,8,172,new Color(.17f,.25f,.31f));
+                RectFill(px-4,top,8,172*u,shade);
+                for(int j=0;j<=8;j++) RectFill(px+7,top+21.5f*j,5,1,muted);
+                RectFill(px-11,top+u*172-3,22,6,Color.white);
+                string msg=bad?"МЕДЛЕННО    −5 HP":ok?"УСПЕХ":
+                    state==PullState.Full?"МАГАЗИН ПОЛОН":
+                    state==PullState.Empty?"НЕТ ПАТРОНОВ":"РЕЗКО ВНИЗ";
+                Mid(px,top+185,215,msg,14,shade);
             }
+            if(loading)
+            {
+                RectFill(x-55,y+32,110,4,dark);
+                RectFill(x-55,y+32,110*(1-bag.Remaining/bag.Current.ReloadTime),4,ice);
+            }
+            else if(state==PullState.Idle && bag.Current.Loaded==0)
+                Mid(x,y+30,340,bag.Current.Reserve>0?"ПКМ  +  МЫШЬ ВНИЗ":"СМЕНИТЕ ОРУЖИЕ",14,amber);
+        }
+        float Slider(float x,float y,string name,float value,float min,float max)
+        {
+            Label(x-211,y,285,name,16,Color.white);
+            Mid(x+175,y,86,max==1?Mathf.RoundToInt(value*100)+"%":value.ToString("0.00"),16,ice);
+            float result=GUI.HorizontalSlider(new Rect(x-207,y+32,414,23),value,min,max);
+            float amount=Mathf.InverseLerp(min,max,result);
+            RectFill(x-212,y+29,424,23,new Color(.04f,.09f,.12f));
+            RectFill(x-201,y+39,402,4,new Color(.17f,.27f,.32f));
+            RectFill(x-201,y+39,402*amount,4,ice);
+            RectFill(x-205+402*amount,y+32,8,18,Color.white);
+            return result;
+        }
+        void Options(float x,float y)
+        {
+            RectFill(0,0,x*2,y*2,new Color(.01f,.025f,.04f,.84f));
+            Panel(x-245,y-239,490,478,ice);
+            Mid(x,y-223,460,"CALISTO    /    НАСТРОЙКИ",23,Color.white);
+            float look=Slider(x,y-163,"Чувствительность мыши",mix.Sensitivity,.2f,8f);
+            float master=Slider(x,y-96,"Общая громкость",mix.Master,0,1);
+            float fx=Slider(x,y-29,"Эффекты",mix.Sfx,0,1);
+            float ambience=Slider(x,y+38,"Атмосфера",mix.Background,0,1);
+            if(GUI.changed)mix.Apply(look,master,fx,ambience);
+            if(GUI.Button(new Rect(x-205,y+117,185,39),"ПРОВЕРИТЬ ЗВУК"))mix.Preview();
+            if(GUI.Button(new Rect(x+20,y+117,185,39),"ПРОДОЛЖИТЬ"))mix.Toggle();
+            Mid(x,y+181,460,"ESC   /   F1      Сохранить и вернуться",14,muted);
         }
         void OnGUI()
         {
-            if(mission==null || Event.current.type!=EventType.Repaint)return;
+            if(mission==null || mix==null || (!mix.Paused && Event.current.type!=EventType.Repaint))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold};
             var matrix=GUI.matrix;
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
             float w=Screen.width/scale,h=Screen.height/scale,x=w/2,y=h/2;
             GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+            if(mix.Paused){Options(x,y);GUI.matrix=matrix;return;}
             bool fight=mission.Stage==Mission.Phase.Contact || mission.Stage==Mission.Phase.Arena;
             string time=System.TimeSpan.FromSeconds(mission.Elapsed).ToString(@"mm\:ss");
             if(mission.Stopped)
             {
                 bool win=mission.Stage==Mission.Phase.Victory;
                 RectFill(0,0,w,h,new Color(0,.02f,.045f,.8f));Panel(x-336,y-100,672,200,win?ice:coral);
-                Mid(x,y-88,620,"BIOBREACH     /     EREBUS     /     01",16,muted);
+                Mid(x,y-88,620,"BIOBREACH     /     CALISTO     /     01",16,muted);
                 Mid(x,y-45,620,win?"СЕКТОР ЗАЧИЩЕН":"СИГНАЛ ПОТЕРЯН",37,Color.white);
-                Mid(x,y+27,630,win?"УБИЙСТВ    "+enemies.Kills+"      /      "+time:"ENTER    /    Повторить текущую волну",18,ice);
+                Mid(x,y+27,630,win?"УБИЙСТВ    "+enemies.Kills+"      /      "+time:(fight?"ENTER    /    Повторить текущую волну":"ENTER    /    Вернуться в сектор"),18,ice);
             }
             else
             {
+                Label(30,86,216,"ESC   /   НАСТРОЙКИ",12,muted);
                 Panel(24,22,222,62,ice); Icon(orbit,34,29,44);
-                Label(86,24,156,"EREBUS    /    01",16,ice);
+                Label(86,24,156,"CALISTO    /    01",16,ice);
                 Label(86,48,156,time+"    ·    "+enemies.Kills.ToString("D3"),15,muted);
                 string title=mission.Stage==Mission.Phase.Training?"ПОДГОТОВКА     "+mission.Targets+" / 6":
                     fight?(mission.Wave>0?"ВОЛНА  "+mission.Wave+" / 5     ":"")+mission.Plan.Name+"     ·     "+mission.Left:"МАРШРУТ    /    01";

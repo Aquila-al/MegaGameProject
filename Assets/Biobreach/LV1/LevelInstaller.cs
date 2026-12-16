@@ -24,6 +24,7 @@ namespace Biobreach.LV1
             Container.BindInstance(world.playerBody.GetComponent<PlayerMovement>());
             Container.BindInstance(world.playerBody.GetComponent<PlayerInputReader>());
             Container.Bind<Augments>().AsSingle();
+            Container.Bind<CalistoAudio>().AsSingle();
             Container.Bind<Inventory>().AsSingle();
             Container.Bind<LevelRoute>().AsSingle();
             Container.Bind<SupplyPool>().AsSingle();
@@ -39,27 +40,33 @@ namespace Biobreach.LV1
     {
         readonly Augments aug;
         readonly Mission game;
+        readonly CalistoAudio audio;
         readonly BeamSystem beams;
         readonly LevelRoute route;
         readonly SupplyPool loot;
-        public LevelLoop(Augments aug,Mission game, BeamSystem beams, LevelRoute route, SupplyPool loot)
+        public LevelLoop(CalistoAudio audio, Augments aug,Mission game, BeamSystem beams, LevelRoute route, SupplyPool loot)
         {
-            this.aug=aug; this.game=game; this.beams=beams; this.route=route; this.loot=loot;
+            this.audio=audio; this.aug=aug; this.game=game; this.beams=beams; this.route=route; this.loot=loot;
         }
         public void Initialize()
         {
-            aug.Setup(); beams.PrepareDeck(); StageGeometry.Prepare(aug.Map); route.Build(); beams.Setup(); loot.Setup(); game.Begin();
+            aug.Setup(); beams.PrepareDeck(); StageGeometry.Prepare(aug.Map); route.Build(); beams.Setup(); loot.Setup(); game.Begin(); audio.Setup();
         }
         public void Tick()
         {
+            if(!game.Stopped && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.F1)))
+            {
+                beams.CancelGesture(); audio.Toggle(); return;
+            }
+            if(audio.Paused)return;
             game.Step();
-            if(game.Stopped)return;
+            if(game.Stopped){beams.CancelGesture();return;}
             aug.Step(); loot.Step();
-            beams.Step();
+            beams.Step(); audio.Step();
         }
         public void Dispose()
         {
-            aug.Dispose(); beams.Dispose(); Deck.Clear(); route.Clear(); Time.timeScale=1;
+            audio.Dispose(); aug.Dispose(); beams.Dispose(); Deck.Clear(); route.Clear(); Time.timeScale=1;
         }
     }
 }

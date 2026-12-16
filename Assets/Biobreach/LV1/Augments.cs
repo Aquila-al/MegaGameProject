@@ -104,7 +104,7 @@ namespace Biobreach.LV1
                     Organs-=Price; move.AirJumpEnabled=true;
                 }
                 screens[i].sharedMaterial=map.paint[4];
-                Show(i==0?"РЫВОК   /   SHIFT":"ДВОЙНОЙ ПРЫЖОК   /   ПРОБЕЛ");
+                Show(i==0?"МОДУЛЬ РЫВКА УСТАНОВЛЕН":"ДВОЙНОЙ ПРЫЖОК   /   ПРОБЕЛ");
             }
         }
         public void Dispose(){Object.Destroy(red);}

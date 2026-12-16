@@ -51,13 +51,13 @@ namespace Biobreach.LV1
                         if(!jumped)return "ПРОБЕЛ   /   Перепрыгните барьер";
                         if(!crouched)return "ЛЕВЫЙ CTRL   /   Присядьте и пройдите под створкой";
                         return "ЛКМ   /   Сбейте 6 мишеней     •     ПКМ + мышь вниз";
-                    case Phase.Passage:return aug.Dash?"SHIFT   /   Рывок   •   Войдите в зал 02":"Терминал слева   /   E   Получить рывок";
+                    case Phase.Passage:return aug.Dash?"Войдите в зал 02":"Терминал слева   /   E   Получить рывок";
                     case Phase.Armoury:return bag.Slots[1].Owned?(aug.Jump?"Двойной прыжок готов   /   На арену":"Терминал справа   /   Двойной прыжок за 6 органов"):"Подберите автомат в центре перехода";
                     case Phase.Exit:return "Сектор чист   /   Пройдите в зелёный шлюз";
                     default:
                         if(paused)return "Передышка   /   ENTER   начать раньше";
                         if(Wave>=2 && !bag.Slots[2].Owned)return "Дробовик на оранжевой площадке в центре";
-                        return Wave==0?"Соберите 6 органов   /   Розовые образцы":"Уничтожьте противников   /   SHIFT   рывок";
+                        return Wave==0?"Соберите 6 органов   /   Розовые образцы":"Уничтожьте противников";
                 }
             }
         }
@@ -94,7 +94,15 @@ namespace Biobreach.LV1
         }
         void Retry()
         {
-            Time.timeScale=1; hp.Restore(); pool.Reset(savedKills);aug.Restore();loot.Clear();
+            Time.timeScale=1; hp.Restore();
+            // Ошибка перезарядки возможна в безопасных зонах до первой волны.
+            if(Stage!=Phase.Contact && Stage!=Phase.Arena)
+            {
+                float checkpoint=Stage==Phase.Training ? -10 : Stage==Phase.Passage ? 28 : Stage==Phase.Armoury ? 89 : 178;
+                move.RespawnAt(new Vector3(0,.08f,checkpoint));
+                return;
+            }
+            pool.Reset(savedKills);aug.Restore();loot.Clear();
             int last=bag.Slots[2].Owned?2:Wave>0?1:0;
             bag.Reset(last);
             move.RespawnAt(new Vector3(0,.08f,Wave==0?46:118));

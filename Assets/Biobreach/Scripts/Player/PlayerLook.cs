@@ -12,6 +12,7 @@ namespace Biobreach.Player
 
         private float pitch;
         public bool GestureMode {get;set;}
+        public float Sensitivity {get => sensitivity; set => sensitivity=Mathf.Clamp(value,.2f,8f);}
 
         public void Configure(PlayerInputReader inputReader, Transform pivot)
         {
@@ -38,7 +39,7 @@ namespace Biobreach.Player
                 Cursor.lockState != CursorLockMode.Locked)
                 return;
 
-            if (GestureMode && (Input.GetMouseButton(1) || Time.timeScale==0))return;
+            if (GestureMode && (Input.GetMouseButton(1) || Input.GetMouseButtonUp(1) || Time.timeScale==0))return;
             Vector2 look = input.Look * sensitivity;
 
             transform.Rotate(Vector3.up, look.x, Space.Self);

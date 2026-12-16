@@ -40,9 +40,7 @@ namespace Biobreach.LV1
                         break;
                 }
             }
-            foreach(var door in level.doors)
-                foreach(var c in door.GetComponentsInChildren<BoxCollider>(true))
-                    if(c.name=="Shutter")c.size=new Vector3(1,1,1.35f);
+            GateFit.Apply(level);
             Physics.SyncTransforms();
         }
         public static bool Free(LabSession session, Vector3 pos)

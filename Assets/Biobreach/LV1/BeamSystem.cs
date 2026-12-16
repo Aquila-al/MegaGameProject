@@ -14,25 +14,26 @@ namespace Biobreach.LV1
         ShotFeedback fx;
         readonly CriticalZones zones=new CriticalZones();
         readonly ReloadGesture gesture=new ReloadGesture();
-        public bool Pulling=>gesture.Held;
+        public PullState PullStateNow=>gesture.State;
+        public void CancelGesture()=>gesture.Cancel();
         public float Pull=>gesture.Progress;
         public float CriticalUntil {get;private set;}
         public void Dispose(){fx?.Dispose();}
         readonly GameObject[] models=new GameObject[3];
         readonly RaycastHit[] hits=new RaycastHit[48];
         Camera cam;
-        AudioSource sound;
+        readonly CalistoAudio audio;
         Transform grip;
         Vector3 position;
         float kick;
         public float HitUntil {get;private set;}
-        public BeamSystem(LevelInstaller map, Mission mission,Inventory bag, PlayerInputReader input)
-        {this.map=map; this.mission=mission; this.bag=bag;this.input=input;}
+        public BeamSystem(CalistoAudio audio,LevelInstaller map, Mission mission,Inventory bag, PlayerInputReader input)
+        {this.audio=audio;this.map=map; this.mission=mission; this.bag=bag;this.input=input;}
         public void PrepareDeck(){ Deck.Build(map); }
         public void Setup()
         {
             cam=map.world.effects.viewer;
-            sound=cam.gameObject.AddComponent<AudioSource>();sound.playOnAwake=false;
+
             var old=cam.GetComponentInChildren<WeaponController>(true);
             old.enabled=false;
             grip=old.transform;position=grip.localPosition;
@@ -48,12 +49,19 @@ namespace Biobreach.LV1
             float wheel=Input.mouseScrollDelta.y;
             if(wheel!=0)for(int j=1;j<=2;j++)if(bag.Select((bag.Index+(wheel>0?j:-j)+3)%3))break;
             for(int i=0;i<3;i++)models[i].SetActive(i==bag.Index);
-            if(gesture.Read() || Input.GetKeyDown(KeyCode.R))bag.Reload();
+            int result=gesture.Read(bag);
+            if(result>0 && bag.Reload())audio.Reload(true);
+            if(result<0)
+            {
+                map.world.player.TakeDamage(5);
+                audio.Reload(false);
+                return;
+            }
             kick=Mathf.MoveTowards(kick,0,Time.deltaTime*6);
             if(!gesture.Held && Input.GetMouseButton(0) && Cursor.lockState==CursorLockMode.Locked && bag.Fire())
             {
                 kick=1;fx.Burst(bag.Index);
-                if(map.audioClips[bag.Index])sound.PlayOneShot(map.audioClips[bag.Index],.32f);
+                audio.Shot(bag.Index);
                 for(int i=0;i<bag.Current.Rays;i++)Cast(i);
             }
             float dip=Mathf.Sin(Mathf.PI*bag.Remaining/bag.Current.ReloadTime);
@@ -97,11 +105,11 @@ namespace Biobreach.LV1
             }
             if(enemy)
             {
-                enemy.TakeDamage(bag.Current.Damage*(critical?2:1));
+                audio.Hit();enemy.TakeDamage(bag.Current.Damage*(critical?2:1));
                 HitUntil=Time.time+.12f;
                 if(critical)CriticalUntil=Time.time+.38f;
             }
-            else if(closest && mission.HitTarget(closest.gameObject))HitUntil=Time.time+.12f;
+            else if(closest && mission.HitTarget(closest.gameObject)){audio.Hit();HitUntil=Time.time+.12f;}
             fx.Trace(i,start+dir*distance,enemy!=null || closest!=null,critical);
         }
     }
