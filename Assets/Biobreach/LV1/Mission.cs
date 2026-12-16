@@ -14,6 +14,7 @@ namespace Biobreach.LV1
         public int Targets {get;private set;}
         public bool Stopped => Stage==Phase.Victory || hp.HP<=0;
         readonly LabSession world;
+        readonly Augments aug;
         readonly LabHealth hp;
         readonly Inventory bag;
         readonly PlayerMovement move;
@@ -49,28 +50,28 @@ namespace Biobreach.LV1
                         if(!walked)return "W A S D   /   Пройдите вперёд";
                         if(!jumped)return "ПРОБЕЛ   /   Перепрыгните барьер";
                         if(!crouched)return "ЛЕВЫЙ CTRL   /   Присядьте и пройдите под створкой";
-                        return "ЛКМ   /   Сбейте 6 мишеней     •     R   перезарядка";
-                    case Phase.Passage:return "Шлюз открыт   /   Идите в зал 02";
-                    case Phase.Armoury:return bag.Slots[1].Owned?"Автомат получен   /   Войдите на арену":"Подберите автомат в центре перехода";
+                        return "ЛКМ   /   Сбейте 6 мишеней     •     ПКМ + мышь вниз";
+                    case Phase.Passage:return aug.Dash?"Войдите в зал 02":"Терминал слева   /   E   Получить рывок";
+                    case Phase.Armoury:return bag.Slots[1].Owned?(aug.Jump?"Двойной прыжок готов   /   На арену":"Терминал справа   /   Двойной прыжок за 6 органов"):"Подберите автомат в центре перехода";
                     case Phase.Exit:return "Сектор чист   /   Пройдите в зелёный шлюз";
                     default:
                         if(paused)return "Передышка   /   ENTER   начать раньше";
                         if(Wave>=2 && !bag.Slots[2].Owned)return "Дробовик на оранжевой площадке в центре";
-                        return "Уничтожьте противников   /   SHIFT   рывок";
+                        return Wave==0?"Соберите 6 органов   /   Розовые образцы":"Уничтожьте противников";
                 }
             }
         }
-        public Mission(LabSession world, LabHealth hp, Inventory bag, PlayerMovement move,
+        public Mission(Augments aug,LabSession world, LabHealth hp, Inventory bag, PlayerMovement move,
             LevelInstaller map, EnemyPool pool, SupplyPool loot, PlayerInputReader input)
         {
-            this.world=world; this.hp=hp; this.bag=bag;this.move=move;this.map=map;
+            this.aug=aug;this.world=world; this.hp=hp; this.bag=bag;this.move=move;this.map=map;
             this.pool=pool;this.loot=loot;this.input=input;hero=world.playerBody.transform;
         }
         public void Begin()
         {
             Time.timeScale=1; bag.Reset(0); pool.Setup();
             foreach(var gate in map.doors)gate.SetActive(true);
-            map.doors[1].SetActive(false);
+            map.doors[1].SetActive(true);
             loot.Place(Supply.Ammo,new Vector3(-3,0,13));
         }
         public bool HitTarget(GameObject go)
@@ -85,7 +86,7 @@ namespace Biobreach.LV1
         {
             Wave=wave; Stage=wave==0 ? Phase.Contact : Phase.Arena;
             Sent=0; groupLeft=0; paused=armed=false; next=Time.time+.5f; port=0;
-            savedKills=pool.Kills;
+            savedKills=pool.Kills;aug.Save();
             if(wave==2 && !bag.Slots[2].Owned)loot.Place(Supply.Shotgun,new Vector3(0,0,143));
             float z=wave==0?49:121;
             loot.Place(Supply.Ammo,new Vector3(4,0,z));
@@ -93,7 +94,15 @@ namespace Biobreach.LV1
         }
         void Retry()
         {
-            Time.timeScale=1; hp.Restore(); pool.Reset(savedKills);loot.Clear();
+            Time.timeScale=1; hp.Restore();
+            // Ошибка перезарядки возможна в безопасных зонах до первой волны.
+            if(Stage!=Phase.Contact && Stage!=Phase.Arena)
+            {
+                float checkpoint=Stage==Phase.Training ? -10 : Stage==Phase.Passage ? 28 : Stage==Phase.Armoury ? 89 : 178;
+                move.RespawnAt(new Vector3(0,.08f,checkpoint));
+                return;
+            }
+            pool.Reset(savedKills);aug.Restore();loot.Clear();
             int last=bag.Slots[2].Owned?2:Wave>0?1:0;
             bag.Reset(last);
             move.RespawnAt(new Vector3(0,.08f,Wave==0?46:118));
@@ -196,6 +205,8 @@ namespace Biobreach.LV1
                     {Stage=Phase.Passage;map.doors[0].SetActive(false);}
                     break;
                 case Phase.Passage:
+                    if(!aug.Dash)break;
+                    map.doors[1].SetActive(false);
                     if(z>43){map.doors[1].SetActive(true);Fight(0);}
                     break;
                 case Phase.Armoury:

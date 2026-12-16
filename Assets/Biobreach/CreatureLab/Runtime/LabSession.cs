@@ -21,6 +21,7 @@ namespace Biobreach.CreatureLab
         void Start() { IgnorePairs(); }
         public void IgnorePairs()
         {
+            if(Campaign)return;
             for(int i=0;i<actors.Length;i++)
                 for(int j=0;j<i;j++)
                     if(actors[i].body.enabled && actors[j].body.enabled &&

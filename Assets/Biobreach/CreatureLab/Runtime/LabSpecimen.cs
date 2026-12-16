@@ -77,7 +77,7 @@ namespace Biobreach.CreatureLab
         {
             if(phase==Phase.Dead || amount<=0)return;
             attack.Cancel(); hp=Mathf.Max(0,hp-amount);
-            session.effects.Flash(profile.impact,body.bounds.center,.72f);
+            if(!session.Campaign)session.effects.Flash(profile.impact,body.bounds.center,.72f);
             if(hp<=0)
             { body.enabled=false; Enter(Phase.Dead,2.5f); Killed?.Invoke(this); }
             else Enter(Phase.Hit,.38f);
