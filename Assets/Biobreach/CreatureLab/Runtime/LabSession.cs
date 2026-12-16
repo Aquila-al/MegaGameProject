@@ -12,6 +12,12 @@ namespace Biobreach.CreatureLab
         public bool Live { get; private set; }
         public int Selection { get; private set; }
         public bool Selected(int i) => Selection==0 || Selection==i+1;
+        public bool Campaign { get; private set; }
+        public void BeginLevel()
+        {
+            Campaign=true; Live=true; player.Campaign=true;
+            enabled=false; // Отключает переключатели и отладочный HUD полигона.
+        }
         void Start() { IgnorePairs(); }
         public void IgnorePairs()
         {

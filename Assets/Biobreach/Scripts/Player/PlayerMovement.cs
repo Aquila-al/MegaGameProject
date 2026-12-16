@@ -66,6 +66,11 @@ namespace Biobreach.Player
             }
         }
 
+        public void RespawnAt(Vector3 position)
+        {
+            spawn=position; spawnRotation=Quaternion.identity; ResetTraining();
+        }
+
         void ResetTraining()
         {
             motor.Reset(spawn, spawnRotation);

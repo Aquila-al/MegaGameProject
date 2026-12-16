@@ -36,7 +36,16 @@ namespace Biobreach.CreatureLab
             ApplyAppearance();
             home=transform.position; attack=new SpecimenAttack(this); hp=profile.hp;
         }
-        void Start() { Restart(session.Live); }
+        public event System.Action<LabSpecimen> Killed;
+        public bool Alive => gameObject.activeInHierarchy && phase!=Phase.Dead;
+        public System.Func<LabSpecimen,Vector3,Vector3> Navigate;
+        public void SpawnAt(Vector3 position)
+        {
+            gameObject.SetActive(true);
+            home=position;
+            Restart(true);
+        }
+        void Start() { if(!session.Campaign)Restart(session.Live); }
 
         void Enter(Phase state,float duration=0)
         {
@@ -70,7 +79,7 @@ namespace Biobreach.CreatureLab
             attack.Cancel(); hp=Mathf.Max(0,hp-amount);
             session.effects.Flash(profile.impact,body.bounds.center,.72f);
             if(hp<=0)
-            { body.enabled=false; Enter(Phase.Dead,2.5f); }
+            { body.enabled=false; Enter(Phase.Dead,2.5f); Killed?.Invoke(this); }
             else Enter(Phase.Hit,.38f);
         }
         bool Go(Vector3 point,float stop,float dt,bool run)
@@ -107,7 +116,10 @@ namespace Biobreach.CreatureLab
                     // В демонстрации стрелки чередуют дальний и ближний бой.
                     bool demoClose=!session.Live && profile.Ranged && cycle%2==1;
                     float stop=demoClose ? profile.closeReach*.8f : profile.range;
-                    if(Go(Target.bounds.center,stop,dt,session.Live))
+                    Vector3 goal=Target.bounds.center;
+                    Vector3 waypoint=Navigate==null ? goal : Navigate(this,goal);
+                    if(waypoint!=goal)Go(waypoint,.08f,dt,true);
+                    else if(Go(goal,stop,dt,session.Live))
                         Enter(Phase.Windup);
                     break;
                 case Phase.Windup:
@@ -135,7 +147,7 @@ namespace Biobreach.CreatureLab
                     break;
                 case Phase.Dead:
                     if(Crawler)view.pivot.localRotation=Quaternion.Euler(0,0,Mathf.Min(170,(2.5f-timer)*500));
-                    if(timer<=0)Restart(session.Live);
+                    if(timer<=0){ if(session.Campaign)gameObject.SetActive(false); else Restart(session.Live); }
                     break;
             }
             view.caption.gameObject.SetActive(!session.Live);
