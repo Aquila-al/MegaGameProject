@@ -52,6 +52,42 @@ namespace Biobreach.Player
                 direction, config.wallReach, out hit) && Mathf.Abs(hit.normal.y) < 0.22f;
         }
 
+        // Проверяем стену по всему периметру, а не только слева и справа.
+        // Когда зацеп уже активен, сначала проверяем его стену.
+        public bool NearbyWall(Vector3 preferredNormal, out RaycastHit hit, out int side)
+        {
+            hit = default;
+            side = 0;
+            if (preferredNormal.sqrMagnitude > 0.01f &&
+                Wall(-preferredNormal.normalized, out RaycastHit preferred) &&
+                Vector3.Dot(preferred.normal, preferredNormal) > 0.85f)
+            {
+                hit = preferred;
+                side = WallSide(hit.normal);
+                return true;
+            }
+
+            float best = float.PositiveInfinity;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 direction = Quaternion.AngleAxis(i * 45f, Vector3.up) * root.forward;
+                if (!Wall(direction, out RaycastHit candidate) || candidate.distance >= best) continue;
+                hit = candidate;
+                best = candidate.distance;
+            }
+
+            if (float.IsPositiveInfinity(best)) return false;
+            side = WallSide(hit.normal);
+            return true;
+        }
+
+        int WallSide(Vector3 normal)
+        {
+            float dot = Vector3.Dot(normal, root.right);
+            // Если стена непосредственно перед игроком или сзади, бокового наклона нет.
+            return dot > 0.25f ? -1 : dot < -0.25f ? 1 : 0;
+        }
+
         public bool SideWall(out RaycastHit hit, out int side)
         {
             bool left = Wall(-root.right, out RaycastHit a);

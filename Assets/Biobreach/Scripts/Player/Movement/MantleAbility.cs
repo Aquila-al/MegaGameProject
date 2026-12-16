@@ -38,7 +38,7 @@ namespace Biobreach.Player
         public void Start()
         {
             Active = true; goingUp = true; timeout = 1.2f;
-            motor.Horizontal = Vector3.zero; motor.Vertical = 0;
+            motor.Horizontal = Vector3.zero; motor.Vertical = 0; motor.DisableStepOffset();
         }
 
         public void Cancel() { Active = false; }
@@ -55,7 +55,7 @@ namespace Biobreach.Player
                 else Cancel();
                 return;
             }
-            motor.Move(Vector3.ClampMagnitude(delta, config.mantleSpeed * dt));
+            motor.Move(Vector3.ClampMagnitude(delta, config.mantleSpeed * dt), dt);
             if ((motor.LastCollision & CollisionFlags.Above) != 0 ||
                 (!goingUp && (motor.LastCollision & CollisionFlags.Sides) != 0))
                 Cancel();

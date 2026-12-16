@@ -27,9 +27,10 @@ namespace Biobreach.Player
         public int MaxDashCharges => config == null ? 0 : config.dashCharges;
         public int ExtraJumps => jump == null ? 0 : jump.Extras;
         public int WallSide => wall == null || !wall.Active ? 0 : wall.Side;
-        public float CurrentSpeed => motor == null ? 0 : motor.Horizontal.magnitude;
+        public float CurrentSpeed => motor == null ? 0 : motor.ActualHorizontal.magnitude;
+        public bool FullSlideReady => slide == null || slide.FullBoostReady;
         public float HeightRatio => motor == null ? 1f : body.height / motor.StandingHeight;
-        public float Roll => -WallSide * (config == null ? 0 : config.cameraRoll);
+        public float Roll => WallSide * (config == null ? 0 : config.cameraRoll);
         public float FovBoost => config == null ? 0 : config.speedFov *
             Mathf.Clamp01((CurrentSpeed - config.walkSpeed) / Mathf.Max(1f, config.dashSpeed - config.walkSpeed));
 
@@ -68,7 +69,7 @@ namespace Biobreach.Player
         void ResetTraining()
         {
             motor.Reset(spawn, spawnRotation);
-            dash.Reset(); jump.Reset(); wall.Reset(); slide.Cancel(); mantle.Cancel();
+            dash.Reset(); jump.Reset(); wall.Reset(); slide.Reset(); mantle.Cancel();
             pushTime = mantleCooldown = 0; shortBody = false;
             states.Set(MovementState.Grounded);
         }
@@ -80,13 +81,17 @@ namespace Biobreach.Player
             { ResetTraining(); return; }
             float dt = Time.deltaTime;
             if (dt <= 0) return;
-            bool grounded = motor.Grounded;
+            // isGrounded хранит результат предыдущего Move. При положительной
+            // вертикальной скорости персонаж уже начал прыжок.
+            bool grounded = motor.Grounded && motor.Vertical <= 0f;
+            bool falling = !grounded && motor.Vertical <= -config.wallEntryFallSpeed;
             pushTime = Mathf.Max(0, pushTime - dt);
             mantleCooldown = Mathf.Max(0, mantleCooldown - dt);
             Vector2 axis = Vector2.ClampMagnitude(input.Move, 1f);
             Vector3 wish = transform.right * axis.x + transform.forward * axis.y;
             dash.Recharge(dt);
             jump.Tick(grounded, input.JumpPressed, dt);
+            slide.ObserveSpeed(motor.ActualHorizontal.magnitude, grounded, dt);
             wall.Tick(dt);
             if (grounded && !mantle.Active) wall.Reset();
 
@@ -116,8 +121,8 @@ namespace Biobreach.Player
                 return;
             }
 
-            // Автозахват края при движении вперед в воздухе.
-            if (!grounded && axis.y > 0.2f && mantleCooldown <= 0 && pushTime <= 0 &&
+            // Подтягивание не перехватывает восходящую фазу прыжка или нажатие Space.
+            if (falling && !jump.Buffered && !wall.Active && axis.y > 0.2f && mantleCooldown <= 0 && pushTime <= 0 &&
                 !input.CrouchHeld && mantle.CanStart(transform.forward))
             {
                 SetStance(false);
@@ -128,14 +133,19 @@ namespace Biobreach.Player
                 }
             }
 
-            bool sideWall = sensors.SideWall(out RaycastHit sideHit, out int side);
+            RaycastHit wallHit = default;
+            int side = 0;
+            bool nearbyWall = !grounded && (falling || wall.Active) &&
+                (input.MovementHeld || jump.Buffered) &&
+                sensors.NearbyWall(wall.Active ? wall.Normal : Vector3.zero, out wallHit, out side);
             bool jumped = false;
-            if (!grounded && jump.Buffered && pushTime <= 0)
+            // Пока доступен обычный/койот-прыжок, стена не перехватывает его.
+            // От стены отталкиваемся при снижении либо во время WallRun.
+            if (!grounded && (falling || wall.Active) && jump.Buffered &&
+                !jump.CanGroundJump(grounded) && pushTime <= 0)
             {
-                RaycastHit hit = sideHit;
-                bool canWallJump = sideWall && wall.CanJump(hit.normal);
-                if (!canWallJump && sensors.Wall(transform.forward, out hit))
-                    canWallJump = wall.CanJump(hit.normal);
+                RaycastHit hit = wallHit;
+                bool canWallJump = nearbyWall && wall.CanJump(hit.normal);
                 if (canWallJump)
                 {
                     jump.ConsumeWallJump(); wall.Jump(hit.normal);
@@ -145,9 +155,8 @@ namespace Biobreach.Player
                 }
             }
 
-            if (input.CrouchPressed && grounded && !slide.Active &&
-                motor.Horizontal.magnitude >= config.walkSpeed * 0.85f)
-                slide.Start(motor.Horizontal);
+            if (input.CrouchPressed && grounded && !jump.Buffered && !slide.Active)
+                slide.Start(motor.ActualHorizontal);
             if (!grounded || !input.CrouchHeld) slide.Cancel();
             SetStance(input.CrouchHeld || slide.Active);
 
@@ -158,14 +167,23 @@ namespace Biobreach.Player
                 jumped = true;
             }
 
-            if (!grounded && !jumped && pushTime <= 0 && !shortBody && axis.y > 0.2f &&
-                wall.Run(sideWall, sideHit, side, transform.forward, dt, out Vector3 wallVelocity))
+            // На любой WASD в воздухе при снижении можно зацепиться за стену.
+            // Если ввод вдоль поверхности — бег; если поперек — скольжение вниз.
+            Vector3 releasedNormal = wall.Active ? wall.Normal : Vector3.zero;
+            if (!grounded && (falling || wall.Active) && !jumped && pushTime <= 0 &&
+                !shortBody && input.MovementHeld &&
+                wall.Run(nearbyWall, wallHit, side, wish, dt, out Vector3 wallVelocity))
             {
-                states.Set(MovementState.WallRun);
-                motor.Horizontal = wallVelocity; motor.Vertical = -1.2f;
+                states.Set(wall.IsSliding ? MovementState.WallSlide : MovementState.WallRun);
+                motor.Horizontal = wallVelocity;
+                motor.Vertical = -(config.wallSlideFallSpeed > 0f ? config.wallSlideFallSpeed : 1.2f);
                 motor.Tick(dt); return;
             }
-            if (wall.Active) wall.Stop(true);
+            if (wall.Active) wall.Stop(false);
+            // После отпускания клавиш убираем только прижим к стене,
+            // чтобы не сохранять его как обычный воздушный импульс.
+            float inwardSpeed = Vector3.Dot(motor.Horizontal, releasedNormal);
+            if (inwardSpeed < 0f) motor.Horizontal -= releasedNormal * inwardSpeed;
 
             if (slide.Active && !jumped)
             {

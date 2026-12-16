@@ -9,6 +9,7 @@ namespace Biobreach.Player
         int extras;
         bool groundSpent;
         public bool Buffered => buffer > 0;
+        public bool CanGroundJump(bool grounded) => (grounded && !groundSpent) || coyote > 0;
         public int Extras => extras;
         public JumpAbility(PlayerMovementConfig config) { this.config = config; Reset(); }
 
@@ -28,7 +29,7 @@ namespace Biobreach.Player
         {
             velocity = 0;
             if (!Buffered) return false;
-            if ((grounded && !groundSpent) || coyote > 0)
+            if (CanGroundJump(grounded))
             { groundSpent = true; coyote = 0; }
             else if (!grounded && extras > 0) extras--;
             else return false;

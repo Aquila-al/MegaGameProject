@@ -21,11 +21,18 @@ namespace Biobreach.Player
         [Min(0.1f)] public float dashRecharge = 1f;
         [Min(0.1f)] public float wallRunSpeed = 10f;
         [Min(0.1f)] public float wallRunTime = 2f;
+        [Min(0.01f)] public float wallEntryFallSpeed = 0.5f;
+        [Min(0.1f)] public float wallSlideFallSpeed = 1.2f;
+        [Tooltip("Total angle of the sector away from the wall (degrees).")]
+        [Range(10f, 170f)] public float wallDetachSector = 90f;
         [Min(0.1f)] public float wallReach = 0.85f;
         [Min(0.1f)] public float wallJumpOut = 8f;
         [Min(0.1f)] public float wallJumpUp = 8f;
         [Min(0.1f)] public float slideSpeed = 14f;
         [Min(0.1f)] public float slideTime = 0.8f;
+        [Min(0.1f)] public float slideResetSpeed = 8f;
+        [Range(0f, 1f)] public float slideRepeatBoostFactor = 0.6f;
+        [Min(0f)] public float slideResetHoldTime = 0.12f;
         [Min(0.1f)] public float crouchHeight = 0.95f;
         [Min(0.1f)] public float mantleReach = 1.05f;
         [Min(0.3f)] public float mantleHeight = 2.1f;
