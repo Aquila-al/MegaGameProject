@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Biobreach/Scenes/ErebusFacility.unity
+    guid: 38c81b507d66f264ab7d8c5edab72d7d
   m_configObjects: {}
