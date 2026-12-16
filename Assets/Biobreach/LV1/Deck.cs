@@ -7,7 +7,7 @@ namespace Biobreach.LV1
         static GameObject Fit(GameObject source,Transform parent,Material mat,float length,bool gun)
         {
             var root=new GameObject(source.name);
-            root.transform.SetParent(parent,false);
+            
             var obj=Object.Instantiate(source,root.transform,false);
             obj.transform.localPosition=Vector3.zero;
             if(gun)obj.transform.localRotation=Quaternion.Euler(0,180,0);
@@ -19,7 +19,7 @@ namespace Biobreach.LV1
             float scale=length/Mathf.Max(.001f,b.size.x,b.size.y,b.size.z);
             obj.transform.localScale*=scale;
             obj.transform.localPosition=-offset*scale;
-            return root;
+            root.transform.SetParent(parent,false);return root;
         }
         public static GameObject Gun(LevelInstaller map,Transform parent,int slot)
         {
@@ -50,7 +50,7 @@ namespace Biobreach.LV1
                 }
                 foreach(int z in new[]{30,36,90,104,108,178,184,190,196})
                 {
-                    Visuals.Part(t,map.paint[3],new Vector3(s*3.1f,2.4f,z),new Vector3(.35f,4.8f,.86f));
+                    StageGeometry.Solid(Visuals.Part(t,map.paint[3],new Vector3(s*3.1f,2.4f,z),new Vector3(.35f,4.8f,.86f)));
                     for(int i=0;i<4;i++)Visuals.Part(t,map.paint[z>174?4:1],new Vector3(s*2.9f,1.3f+i*.32f,z),new Vector3(.1f,.12f,.62f));
                 }
                 foreach(int z in new[]{63,143})

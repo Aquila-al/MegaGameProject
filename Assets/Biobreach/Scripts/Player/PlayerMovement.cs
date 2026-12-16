@@ -23,6 +23,8 @@ namespace Biobreach.Player
         float pushTime, mantleCooldown;
         bool shortBody;
         public MovementState State => states.Current;
+        public bool DashEnabled {get;set;} = true;
+        public bool AirJumpEnabled {get;set;} = true;
         public int DashCharges => dash == null ? 0 : dash.Charges;
         public int MaxDashCharges => config == null ? 0 : config.dashCharges;
         public int ExtraJumps => jump == null ? 0 : jump.Extras;
@@ -109,7 +111,7 @@ namespace Biobreach.Player
             }
 
             // Рывок имеет приоритет, но не прерывает подтягивание.
-            if (input.DashPressed && dash.Start(wish.sqrMagnitude > 0.01f ? wish : transform.forward))
+            if (DashEnabled && input.DashPressed && dash.Start(wish.sqrMagnitude > 0.01f ? wish : transform.forward))
             {
                 slide.Cancel(); wall.Stop(false); motor.Vertical = 0; pushTime = 0;
             }
@@ -165,7 +167,7 @@ namespace Biobreach.Player
             if (!grounded || !input.CrouchHeld) slide.Cancel();
             SetStance(input.CrouchHeld || slide.Active);
 
-            if (!jumped && jump.TryNormal(grounded, out float up))
+            if (!jumped && (AirJumpEnabled || jump.CanGroundJump(grounded)) && jump.TryNormal(grounded, out float up))
             {
                 // Под низким потолком коллайдер не увеличивается принудительно.
                 slide.Cancel(); wall.Stop(false); motor.Vertical = up;

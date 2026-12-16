@@ -11,6 +11,7 @@ namespace Biobreach.Player
         [SerializeField, Range(45f, 89f)] private float pitchLimit = 85f;
 
         private float pitch;
+        public bool GestureMode {get;set;}
 
         public void Configure(PlayerInputReader inputReader, Transform pivot)
         {
@@ -37,6 +38,7 @@ namespace Biobreach.Player
                 Cursor.lockState != CursorLockMode.Locked)
                 return;
 
+            if (GestureMode && (Input.GetMouseButton(1) || Time.timeScale==0))return;
             Vector2 look = input.Look * sensitivity;
 
             transform.Rotate(Vector3.up, look.x, Space.Self);

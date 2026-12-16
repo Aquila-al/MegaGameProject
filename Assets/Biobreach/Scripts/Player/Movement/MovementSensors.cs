@@ -28,7 +28,7 @@ namespace Biobreach.Player
                 config.environment, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
-                if (Own(hits[i].collider) || hits[i].distance >= best) continue;
+                if (Own(hits[i].collider) || hits[i].collider is CharacterController || hits[i].distance >= best) continue;
                 closest = hits[i]; best = hits[i].distance;
             }
             return best < float.PositiveInfinity;

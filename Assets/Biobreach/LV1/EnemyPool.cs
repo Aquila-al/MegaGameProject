@@ -8,6 +8,7 @@ namespace Biobreach.LV1
         readonly LabSession world;
         readonly LevelRoute route;
         readonly SupplyPool loot;
+        readonly Augments aug;
         public int Alive {get; private set;}
         public int Kills {get; private set;}
         const int Capacity=12;
@@ -15,9 +16,9 @@ namespace Biobreach.LV1
         {
             world.effects.Flash(world.actors[type*Capacity].profile.cast,point+Vector3.up,2.4f);
         }
-        public EnemyPool(LabSession world, LevelRoute route, SupplyPool loot)
+        public EnemyPool(Augments aug,LabSession world, LevelRoute route, SupplyPool loot)
         {
-            this.world=world; this.route=route; this.loot=loot;
+            this.aug=aug;this.world=world; this.route=route; this.loot=loot;
         }
         public void Setup()
         {
@@ -34,6 +35,7 @@ namespace Biobreach.LV1
         void OnKilled(LabSpecimen enemy)
         {
             Alive--; Kills++;
+            aug.Drop(enemy.transform.position);
             loot.Roll(enemy.transform.position);
         }
         public void Reset(int kills)
@@ -43,6 +45,17 @@ namespace Biobreach.LV1
         }
         public bool Spawn(int type,Vector3 where)
         {
+            if(!StageGeometry.Free(world,where))
+            {
+                bool found=false;
+                for(int j=0;j<8;j++)
+                {
+                    var p=where+Quaternion.Euler(0,45*j,0)*Vector3.forward*2.15f;
+                    if(!StageGeometry.Free(world,p))continue;
+                    where=p; found=true; break;
+                }
+                if(!found)return false;
+            }
             for(int i=type*Capacity;i<(type+1)*Capacity;i++)
             {
                 var a=world.actors[i];

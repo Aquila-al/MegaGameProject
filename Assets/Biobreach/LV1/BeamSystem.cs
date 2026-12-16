@@ -11,14 +11,20 @@ namespace Biobreach.LV1
         readonly Mission mission;
         readonly Inventory bag;
         readonly PlayerInputReader input;
-        readonly LineRenderer[] lines=new LineRenderer[9];
+        ShotFeedback fx;
+        readonly CriticalZones zones=new CriticalZones();
+        readonly ReloadGesture gesture=new ReloadGesture();
+        public bool Pulling=>gesture.Held;
+        public float Pull=>gesture.Progress;
+        public float CriticalUntil {get;private set;}
+        public void Dispose(){fx?.Dispose();}
         readonly GameObject[] models=new GameObject[3];
         readonly RaycastHit[] hits=new RaycastHit[48];
         Camera cam;
         AudioSource sound;
         Transform grip;
         Vector3 position;
-        float hide,kick;
+        float kick;
         public float HitUntil {get;private set;}
         public BeamSystem(LevelInstaller map, Mission mission,Inventory bag, PlayerInputReader input)
         {this.map=map; this.mission=mission; this.bag=bag;this.input=input;}
@@ -32,27 +38,21 @@ namespace Biobreach.LV1
             grip=old.transform;position=grip.localPosition;
             grip.Find("Blaster Model").gameObject.SetActive(false);
             for(int i=0;i<3;i++){models[i]=Deck.Gun(map,grip,i);models[i].SetActive(i==0);}
-            for(int i=0;i<lines.Length;i++)
-            {
-                var t=new GameObject("Beam "+i); t.transform.SetParent(map.transform,false);
-                var l=lines[i]=t.AddComponent<LineRenderer>();
-                l.sharedMaterial=map.world.effects.material;l.positionCount=2;l.useWorldSpace=true;
-                l.startWidth=.022f;l.endWidth=.008f;l.enabled=false;
-            }
+            fx=new ShotFeedback(map,grip);
         }
         public void Step()
         {
-            if(Time.time>=hide)foreach(var l in lines)l.enabled=false;
+            fx.Tick();
             bag.Advance(Time.deltaTime);
             for(int i=0;i<3;i++)if(Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i)))bag.Select(i);
             float wheel=Input.mouseScrollDelta.y;
             if(wheel!=0)for(int j=1;j<=2;j++)if(bag.Select((bag.Index+(wheel>0?j:-j)+3)%3))break;
             for(int i=0;i<3;i++)models[i].SetActive(i==bag.Index);
-            if(input.ReloadPressed || (bag.Current.Loaded==0 && input.FireHeld))bag.Reload();
+            if(gesture.Read() || Input.GetKeyDown(KeyCode.R))bag.Reload();
             kick=Mathf.MoveTowards(kick,0,Time.deltaTime*6);
-            if(input.FireHeld && Cursor.lockState==CursorLockMode.Locked && bag.Fire())
+            if(!gesture.Held && Input.GetMouseButton(0) && Cursor.lockState==CursorLockMode.Locked && bag.Fire())
             {
-                kick=1;hide=Time.time+.055f;
+                kick=1;fx.Burst(bag.Index);
                 if(map.audioClips[bag.Index])sound.PlayOneShot(map.audioClips[bag.Index],.32f);
                 for(int i=0;i<bag.Current.Rays;i++)Cast(i);
             }
@@ -70,21 +70,39 @@ namespace Biobreach.LV1
             }
             Vector3 start=cam.transform.position;
             int n=Physics.RaycastNonAlloc(start,dir,hits,125,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
-            float distance=125; Collider closest=null;
+            float distance=125, wall=125;
+            Collider closest=null;
             for(int j=0;j<n;j++)
             {
-                var h=hits[j];if(h.distance>=distance || h.collider.transform.IsChildOf(input.transform))continue;
+                var h=hits[j];
+                if(h.collider.transform.IsChildOf(input.transform))continue;
+                if(!h.collider.GetComponentInParent<LabSpecimen>())wall=Mathf.Min(wall,h.distance);
+                if(h.distance>=distance)continue;
                 closest=h.collider;distance=h.distance;
             }
-            if(closest)
+            var enemy=closest ? closest.GetComponentInParent<LabSpecimen>() : null;
+            bool critical=false;
+            // Голова движется вместе со скелетом и может выходить за пределы капсулы.
+            if(bag.Index!=2)
             {
-                var enemy=closest.GetComponentInParent<LabSpecimen>();
-                if(enemy){enemy.TakeDamage(bag.Current.Damage); HitUntil=Time.time+.12f;}
-                else if(mission.HitTarget(closest.gameObject))HitUntil=Time.time+.12f;
+                float best=wall;
+                LabSpecimen candidate=null;
+                foreach(var a in map.world.actors)
+                {
+                    if(!a.Alive || !zones.Test(a,start,dir,out var d) || d>=best)continue;
+                    if(a!=enemy && d>=distance)continue;
+                    best=d;candidate=a;
+                }
+                if(candidate){enemy=candidate;distance=best;critical=true;}
             }
-            var line=lines[i];line.enabled=true;
-            line.startColor=line.endColor=bag.Index==2?new Color(1,.48f,.13f):Color.cyan;
-            line.SetPosition(0,grip.position+grip.forward*.22f);line.SetPosition(1,start+dir*distance);
+            if(enemy)
+            {
+                enemy.TakeDamage(bag.Current.Damage*(critical?2:1));
+                HitUntil=Time.time+.12f;
+                if(critical)CriticalUntil=Time.time+.38f;
+            }
+            else if(closest && mission.HitTarget(closest.gameObject))HitUntil=Time.time+.12f;
+            fx.Trace(i,start+dir*distance,enemy!=null || closest!=null,critical);
         }
     }
 }

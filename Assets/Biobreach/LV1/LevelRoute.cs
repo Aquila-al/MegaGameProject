@@ -24,7 +24,7 @@ namespace Biobreach.LV1
         {
             var boxes=new List<NavMeshBuildSource>();
             foreach(var b in map.terrain.GetComponentsInChildren<BoxCollider>())
-                if(b.gameObject.layer==0)boxes.Add(new NavMeshBuildSource{
+                if(b.enabled && b.gameObject.layer==0)boxes.Add(new NavMeshBuildSource{
                     shape=NavMeshBuildSourceShape.Box,transform=Matrix4x4.TRS(b.transform.TransformPoint(b.center),b.transform.rotation,Vector3.one),
                     size=Vector3.Scale(b.size,b.transform.lossyScale),area=0});
             var config=NavMesh.GetSettingsByIndex(0);

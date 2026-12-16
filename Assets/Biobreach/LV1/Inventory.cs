@@ -20,9 +20,9 @@ namespace Biobreach.LV1
     public sealed class Inventory
     {
         public readonly WeaponSlot[] Slots={
-            new WeaponSlot("PULSE  /  PISTOL",12,24,25,.245f,1.15f),
-            new WeaponSlot("ION  /  AUTO",32,48,17,.096f,1.65f),
-            new WeaponSlot("NOVA  /  SHOTGUN",6,10,16,.79f,2.05f,9)
+            new WeaponSlot("ВЕКТОР   ·   ПИСТОЛЕТ",12,24,25,.245f,1.15f),
+            new WeaponSlot("ИОН   ·   АВТОМАТ",32,48,17,.096f,1.65f),
+            new WeaponSlot("НОВА   ·   ДРОБОВИК",6,10,16,.79f,2.05f,9)
         };
         public int Index {get; private set;}
         public WeaponSlot Current => Slots[Index];
