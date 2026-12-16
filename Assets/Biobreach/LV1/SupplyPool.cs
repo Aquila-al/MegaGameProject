@@ -31,7 +31,7 @@ namespace Biobreach.LV1
                 var t=go.transform;
                 if(i>=64)
                 {
-                    var model=Visuals.Model(t,i-63,m);
+                    var model=Deck.Gun(map,t,i-63);
                     model.transform.localScale=Vector3.one*2.7f;
                     model.transform.localRotation=Quaternion.Euler(0,90,0);
                     Visuals.Part(t,m[i==64?1:2],new Vector3(0,-.56f,0),new Vector3(1.7f,.06f,1.7f));

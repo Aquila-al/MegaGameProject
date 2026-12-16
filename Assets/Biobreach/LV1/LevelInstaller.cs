@@ -8,6 +8,9 @@ namespace Biobreach.LV1
     public sealed class LevelInstaller : MonoInstaller
     {
         public LabSession world;
+        public GameObject[] blaster;
+        public Texture2D atlas,crateAtlas;
+        public GameObject crate;
         public GameObject[] doors, targets;
         public Transform terrain;
         public Material[] paint;
@@ -43,7 +46,7 @@ namespace Biobreach.LV1
         }
         public void Initialize()
         {
-            route.Build(); beams.Setup(); loot.Setup(); game.Begin();
+            beams.PrepareDeck(); route.Build(); beams.Setup(); loot.Setup(); game.Begin();
         }
         public void Tick()
         {
@@ -54,7 +57,7 @@ namespace Biobreach.LV1
         }
         public void Dispose()
         {
-            route.Clear(); Time.timeScale=1;
+            Deck.Clear(); route.Clear(); Time.timeScale=1;
         }
     }
 }

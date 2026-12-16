@@ -22,18 +22,19 @@ namespace Biobreach.LV1
         readonly SupplyPool loot;
         readonly PlayerInputReader input;
         readonly Transform hero;
-        int savedKills,port;
+        int savedKills,port,groupLeft;
+        float groupEnd;
         bool walked,jumped,crouched,paused,armed;
         float next,emergency;
         Vector3 pending;
         // 0 — громила, 1 — охотник, 2 — яд, 3 — плазма, 4 — паразит.
         public readonly WavePlan[] Plans={
-            new WavePlan("ПЕРВЫЙ КОНТАКТ",32,3,6.4f,"114121412410"),
-            new WavePlan("РАЗВЕДКА",44,4,4.9f,"1412142140"),
-            new WavePlan("ПРОРЫВ",62,7,4.1f,"302143120341"),
-            new WavePlan("РОЙ",88,5,2.7f,"414414142441"),
-            new WavePlan("ОСАДА",70,6,3.8f,"214013421041"),
-            new WavePlan("ПЕРЕГРУЗКА",92,9,3.4f,"30213401302143")
+            new WavePlan("ПЕРВЫЙ КОНТАКТ",32,5,6.4f,"114121412410"),
+            new WavePlan("РАЗВЕДКА",44,7,4.9f,"1412142140"),
+            new WavePlan("ПРОРЫВ",62,11,4.1f,"302143120341"),
+            new WavePlan("РОЙ",88,9,2.7f,"414414142441"),
+            new WavePlan("ОСАДА",70,10,3.8f,"214013421041"),
+            new WavePlan("ПЕРЕГРУЗКА",92,14,3.4f,"30213401302143")
         };
         public WavePlan Plan=>Plans[Wave];
         public int Left=>Plan.Count-Sent+pool.Alive;
@@ -83,7 +84,7 @@ namespace Biobreach.LV1
         void Fight(int wave)
         {
             Wave=wave; Stage=wave==0 ? Phase.Contact : Phase.Arena;
-            Sent=0; paused=armed=false; next=Time.time+.5f; port=0;
+            Sent=0; groupLeft=0; paused=armed=false; next=Time.time+.5f; port=0;
             savedKills=pool.Kills;
             if(wave==2 && !bag.Slots[2].Owned)loot.Place(Supply.Shotgun,new Vector3(0,0,143));
             float z=wave==0?49:121;
@@ -129,20 +130,43 @@ namespace Biobreach.LV1
                 return;
             }
             if(Sent==Plan.Count){if(pool.Alive==0)FinishWave();return;}
+            if(!armed && groupLeft==0 && pool.Alive==0 && next>Time.time+3f)next=Time.time+3f;
             if(pool.Alive>=Plan.Limit || Time.time<next)return;
             int type=Plan.Order[Sent%Plan.Order.Length]-'0';
             if(!armed)
             {
+                if(groupLeft==0)
+                {
+                    int size=new[]{3,4,7,6,6,9}[Wave];
+                    groupLeft=Mathf.Min(size,Plan.Count-Sent);
+                    groupEnd=Time.time+groupLeft*Plan.Interval;
+                }
                 pending=Port(); armed=true;
                 pool.Signal(type,pending);
                 next=Time.time+.65f;return;
             }
             if(!pool.Spawn(type,pending))return;
             armed=false;Sent++;
-            // В начале каждой группы враги выходят быстрее, затем следует пауза.
-            float scale=Sent%4==1 ? .55f:Sent%4==0?1.45f:1f;
-            next=Time.time+Mathf.Max(.12f,Plan.Interval*scale-.65f);
+            groupLeft--;
+            next=groupLeft>0 ? Time.time+.09f : groupEnd;
         }
+        #if UNITY_EDITOR
+        void Skip(bool room)
+        {
+            if(Stage==Phase.Training)
+            {
+                foreach(var target in map.targets)target.SetActive(false);
+                Targets=map.targets.Length;walked=jumped=crouched=true;
+                return;
+            }
+            if(Stage!=Phase.Contact && Stage!=Phase.Arena)return;
+            pool.Reset(pool.Kills);
+            armed=paused=false;
+            if(room && Stage==Phase.Arena)Wave=5;
+            Sent=Plan.Count;
+            FinishWave();
+        }
+#endif
         public void Step()
         {
             if(Stopped)
@@ -151,6 +175,14 @@ namespace Biobreach.LV1
                 if(hp.HP<=0 && Input.GetKeyDown(KeyCode.Return))Retry();
                 return;
             }
+            #if UNITY_EDITOR
+            if(Input.GetKeyDown(KeyCode.F9))Skip(true);
+            else if(Input.GetKeyDown(KeyCode.F8))
+            {
+                if(paused)Fight(Wave+1);
+                else Skip(false);
+            }
+#endif
             Elapsed+=Time.deltaTime;
             if(bag.Empty && Time.time>=emergency){bag.Slots[0].Reserve=12; emergency=Time.time+5;}
             float z=hero.position.z;

@@ -10,7 +10,7 @@ namespace Biobreach.LV1
         readonly SupplyPool loot;
         public int Alive {get; private set;}
         public int Kills {get; private set;}
-        const int Capacity=9;
+        const int Capacity=12;
         public void Signal(int type,Vector3 point)
         {
             world.effects.Flash(world.actors[type*Capacity].profile.cast,point+Vector3.up,2.4f);

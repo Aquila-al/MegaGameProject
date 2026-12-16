@@ -22,6 +22,7 @@ namespace Biobreach.LV1
         public float HitUntil {get;private set;}
         public BeamSystem(LevelInstaller map, Mission mission,Inventory bag, PlayerInputReader input)
         {this.map=map; this.mission=mission; this.bag=bag;this.input=input;}
+        public void PrepareDeck(){ Deck.Build(map); }
         public void Setup()
         {
             cam=map.world.effects.viewer;
@@ -29,8 +30,8 @@ namespace Biobreach.LV1
             var old=cam.GetComponentInChildren<WeaponController>(true);
             old.enabled=false;
             grip=old.transform;position=grip.localPosition;
-            models[0]=grip.Find("Blaster Model").gameObject;
-            for(int i=1;i<3;i++)models[i]=Visuals.Model(grip,i,map.paint);
+            grip.Find("Blaster Model").gameObject.SetActive(false);
+            for(int i=0;i<3;i++){models[i]=Deck.Gun(map,grip,i);models[i].SetActive(i==0);}
             for(int i=0;i<lines.Length;i++)
             {
                 var t=new GameObject("Beam "+i); t.transform.SetParent(map.transform,false);
