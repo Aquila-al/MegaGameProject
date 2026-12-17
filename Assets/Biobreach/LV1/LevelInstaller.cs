@@ -31,6 +31,7 @@ namespace Biobreach.LV1
             Container.Bind<EnemyPool>().AsSingle();
             Container.Bind<BeamSystem>().AsSingle();
             Container.Bind<Mission>().AsSingle();
+            Container.Bind<SessionMenu>().AsSingle();
             Container.BindInterfacesTo<LevelLoop>().AsSingle();
         }
     }
@@ -38,15 +39,16 @@ namespace Biobreach.LV1
     // Порядок симуляции фиксирован независимо от порядка объектов сцены.
     public sealed class LevelLoop : IInitializable, ITickable, System.IDisposable
     {
+        readonly SessionMenu menu;
         readonly Augments aug;
         readonly Mission game;
         readonly CalistoAudio audio;
         readonly BeamSystem beams;
         readonly LevelRoute route;
         readonly SupplyPool loot;
-        public LevelLoop(CalistoAudio audio, Augments aug,Mission game, BeamSystem beams, LevelRoute route, SupplyPool loot)
+        public LevelLoop(SessionMenu menu, CalistoAudio audio, Augments aug,Mission game, BeamSystem beams, LevelRoute route, SupplyPool loot)
         {
-            this.audio=audio; this.aug=aug; this.game=game; this.beams=beams; this.route=route; this.loot=loot;
+            this.menu=menu; this.audio=audio; this.aug=aug; this.game=game; this.beams=beams; this.route=route; this.loot=loot;
         }
         public void Initialize()
         {
@@ -54,13 +56,14 @@ namespace Biobreach.LV1
         }
         public void Tick()
         {
-            if(!game.Stopped && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.F1)))
+            if(menu.Handle()){beams.CancelGesture();return;}
+            if(Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.F1))
             {
                 beams.CancelGesture(); audio.Toggle(); return;
             }
             if(audio.Paused)return;
             game.Step();
-            if(game.Stopped){beams.CancelGesture();return;}
+            if(game.Stopped){beams.CancelGesture();menu.ShowResult();return;}
             aug.Step(); loot.Step();
             beams.Step(); audio.Step();
         }

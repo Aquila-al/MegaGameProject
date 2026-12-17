@@ -7,6 +7,7 @@ namespace Biobreach.LV1
     public sealed class LevelHud : MonoBehaviour
     {
         [Inject] Mission mission;
+        [Inject] SessionMenu menu;
         [Inject] CalistoAudio mix;
         [Inject] Augments aug;
         [Inject] Biobreach.Player.PlayerMovement movement;
@@ -199,6 +200,16 @@ namespace Biobreach.LV1
             RectFill(x-205+402*amount,y+32,8,18,Color.white);
             return result;
         }
+        bool MenuButton(float x,float y,float width,string title,Color accent)
+        {
+            var bounds=new Rect(x,y,width,40);
+            bool hover=bounds.Contains(Event.current.mousePosition);
+            bool clicked=GUI.Button(bounds,GUIContent.none,GUIStyle.none);
+            RectFill(x,y,width,40,hover?accent:new Color(.075f,.15f,.19f));
+            RectFill(x,y,3,40,accent);
+            Mid(x+width/2,y+5,width-4,title,16,hover?dark:accent);
+            return clicked;
+        }
         void Options(float x,float y)
         {
             RectFill(0,0,x*2,y*2,new Color(.01f,.025f,.04f,.84f));
@@ -209,13 +220,14 @@ namespace Biobreach.LV1
             float fx=Slider(x,y-29,"Эффекты",mix.Sfx,0,1);
             float ambience=Slider(x,y+38,"Атмосфера",mix.Background,0,1);
             if(GUI.changed)mix.Apply(look,master,fx,ambience);
-            if(GUI.Button(new Rect(x-205,y+117,185,39),"ПРОВЕРИТЬ ЗВУК"))mix.Preview();
-            if(GUI.Button(new Rect(x+20,y+117,185,39),"ПРОДОЛЖИТЬ"))mix.Toggle();
-            Mid(x,y+181,460,"ESC   /   F1      Сохранить и вернуться",14,muted);
+            if(MenuButton(x-210,y+110,202,"ПРОВЕРИТЬ ЗВУК",Color.white))mix.Preview();
+            if(MenuButton(x+8,y+110,202,"ПРОДОЛЖИТЬ",ice))mix.Toggle();
+            if(MenuButton(x-210,y+158,420,"ВЫЙТИ ИЗ ИГРЫ",coral))menu.Quit();
+            Mid(x,y+204,460,"ESC   /   F1      Сохранить и вернуться",14,muted);
         }
         void OnGUI()
         {
-            if(mission==null || mix==null || (!mix.Paused && Event.current.type!=EventType.Repaint))return;
+            if(mission==null || mix==null || (!mix.Paused && !mission.Stopped && Event.current.type!=EventType.Repaint))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold};
             var matrix=GUI.matrix;
             float scale=Mathf.Min(Screen.width/1280f,Screen.height/720f);
@@ -227,10 +239,15 @@ namespace Biobreach.LV1
             if(mission.Stopped)
             {
                 bool win=mission.Stage==Mission.Phase.Victory;
-                RectFill(0,0,w,h,new Color(0,.02f,.045f,.8f));Panel(x-336,y-100,672,200,win?ice:coral);
-                Mid(x,y-88,620,"BIOBREACH     /     CALISTO     /     01",16,muted);
-                Mid(x,y-45,620,win?"СЕКТОР ЗАЧИЩЕН":"СИГНАЛ ПОТЕРЯН",37,Color.white);
-                Mid(x,y+27,630,win?"УБИЙСТВ    "+enemies.Kills+"      /      "+time:(fight?"ENTER    /    Повторить текущую волну":"ENTER    /    Вернуться в сектор"),18,ice);
+                RectFill(0,0,w,h,new Color(0,.02f,.045f,.84f));
+                Panel(x-336,y-144,672,288,win?ice:coral);
+                Mid(x,y-127,620,"BIOBREACH     /     CALISTO     /     01",16,muted);
+                Mid(x,y-87,620,win?"СЕКТОР ЗАЧИЩЕН":"СИГНАЛ ПОТЕРЯН",37,Color.white);
+                Mid(x,y-21,630,win?"УБИЙСТВ    "+enemies.Kills+"      /      "+time:
+                    (fight?"Повторить текущую волну":"Вернуться в сектор"),18,ice);
+                if(MenuButton(x-282,y+35,274,win?"НАЧАТЬ СНАЧАЛА":"ПОВТОРИТЬ",ice))menu.Continue();
+                if(MenuButton(x+8,y+35,274,"ВЫЙТИ ИЗ ИГРЫ",coral))menu.Quit();
+                Mid(x,y+90,600,win?"ENTER    /    Новый забег":"ENTER    /    Повторить",14,muted);
             }
             else
             {

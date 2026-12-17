@@ -55,7 +55,7 @@ namespace Biobreach.LV1
             effects.volume=Master*Sfx;ambience.volume=Master*Background;
             dirty=true;
         }
-        void Save()
+        internal void Save()
         {
             if(!dirty || !look)return;
             PlayerPrefs.SetFloat(Prefix+"look",Sensitivity);

@@ -92,7 +92,7 @@ namespace Biobreach.LV1
             loot.Place(Supply.Ammo,new Vector3(4,0,z));
             loot.Place(Supply.Med,new Vector3(-4,0,z));
         }
-        void Retry()
+        internal void Retry()
         {
             Time.timeScale=1; hp.Restore();
             // Ошибка перезарядки возможна в безопасных зонах до первой волны.
@@ -178,12 +178,7 @@ namespace Biobreach.LV1
 #endif
         public void Step()
         {
-            if(Stopped)
-            {
-                Time.timeScale=0;
-                if(hp.HP<=0 && Input.GetKeyDown(KeyCode.Return))Retry();
-                return;
-            }
+            if(Stopped)return;
             #if UNITY_EDITOR
             if(Input.GetKeyDown(KeyCode.F9))Skip(true);
             else if(Input.GetKeyDown(KeyCode.F8))
